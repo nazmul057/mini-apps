@@ -1,0 +1,955 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Status Wheel v2 — Label Maker</title>
+<script>
+if (window.location.protocol === "file:") {
+  document.documentElement.classList.add("is-local-file");
+}
+</script>
+<style>
+  :root {
+    --ink: #1d2126; --muted: #525b65; --line: #3e4752;
+    --bg: #2b3138; --panel: #eef1f4; --input: #f8f9fa;
+    --accent: #14532d; --warn: #b3261e;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 system-ui, "Segoe UI", sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 28px 18px 44px; }
+  .is-local-file [data-hosted-only] { display: none !important; }
+  .topbar { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px 18px; margin-bottom: 20px; }
+  .title-block { flex: 1 1 420px; min-width: 0; }
+  .back-link {
+    display: inline-block; margin-bottom: 8px;
+    font-size: 0.85rem; color: #b8c2cc; text-decoration: none;
+  }
+  .back-link:hover, .back-link:focus-visible { color: #f0f3f6; text-decoration: underline; }
+  h1 { font-size: 1.5rem; line-height: 1.2; margin: 0 0 4px; color: #f0f3f6; }
+  .intro { margin: 0; color: #b8c2cc; }
+  .topbar-actions { display: flex; align-items: center; gap: 8px; padding-top: 2px; }
+  .columns { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr); gap: 22px; align-items: start; }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px; box-shadow: 0 4px 16px rgba(0,0,0,0.22); }
+  h2 { font-size: 1rem; margin: 0 0 12px; }
+
+  .hdr, .row {
+    display: grid;
+    grid-template-columns: 1.2em 1fr 68px 42px 42px;
+    gap: 8px;
+    align-items: center;
+  }
+  .hdr { font-size: 0.78rem; color: var(--muted); font-weight: 600; margin-bottom: 6px; text-align: center; }
+  .hdr span:nth-child(2) { text-align: left; }
+  .row { margin-bottom: 9px; }
+  .row .num { color: var(--muted); text-align: right; font-weight: 600; }
+  .row .warn { grid-column: 2 / -1; color: var(--warn); font-size: 0.8rem; margin-top: -5px; }
+  .row .warn:empty { display: none; }
+
+  input[type="text"], input[type="number"], select {
+    width: 100%; font: inherit; color: inherit;
+    padding: 7px 9px; border: 1px solid #9aa4ae; border-radius: 6px; background: var(--input);
+  }
+  input[type="number"] { text-align: center; padding: 7px 4px; }
+  input[type="color"] {
+    width: 42px; height: 36px; padding: 2px;
+    border: 1px solid #9aa4ae; border-radius: 6px; background: var(--input); cursor: pointer;
+  }
+  input.over { border-color: var(--warn); }
+
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 16px; }
+  .controls select { width: auto; }
+  button {
+    font: inherit; padding: 8px 14px; border-radius: 6px;
+    border: 1px solid #9aa4ae; background: var(--input); color: var(--ink); cursor: pointer;
+  }
+  button:hover { background: #dfe4e9; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  button.primary:hover { background: #0f3f22; }
+  button.offline-btn {
+    background: #38404a; border-color: #5c6876; color: #f0f3f6;
+    font-size: 0.88rem; font-weight: 500; padding: 8px 13px; white-space: nowrap;
+  }
+  button.offline-btn:hover { background: #46505c; border-color: #7c8a99; }
+  #status { min-height: 1.4em; margin: 10px 0 0; color: var(--muted); font-size: 0.88rem; }
+
+  .text-wrap {
+    display: flex; align-items: stretch;
+    border: 1px solid #9aa4ae; border-radius: 6px; background: var(--input); overflow: hidden;
+  }
+  .text-wrap:focus-within { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(20, 83, 45, 0.16); }
+  .text-wrap.active-target { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(20, 83, 45, 0.18); }
+  .text-wrap input[type="text"] {
+    flex: 1; min-width: 0; border: 0; border-radius: 0; background: transparent; outline: none;
+    font-family: system-ui, "Segoe UI", "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+  }
+  .emoji-trigger {
+    flex: 0 0 34px; padding: 0; border: 0; border-left: 1px solid #cbd2d9; border-radius: 0;
+    background: #eef1f4; font-size: 1.05rem; line-height: 1;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", "Segoe UI Symbol", sans-serif;
+  }
+  .emoji-trigger:hover { background: #dfe4e9; }
+  .emoji-trigger[aria-expanded="true"] { background: #d6e7dc; }
+
+  .emoji-panel {
+    margin-top: 12px; padding: 12px; border: 1px solid #b5bec7; border-radius: 8px; background: #f8f9fa;
+  }
+  .emoji-panel[hidden] { display: none; }
+  .emoji-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .emoji-target {
+    font-size: 0.8rem; font-weight: 600; color: var(--accent);
+    background: #e1efe6; padding: 3px 8px; border-radius: 999px; white-space: nowrap;
+  }
+  .emoji-head input[type="search"] {
+    flex: 1; min-width: 120px; font: inherit; font-size: 0.86rem; color: inherit;
+    padding: 5px 8px; border: 1px solid #9aa4ae; border-radius: 6px; background: #fff;
+  }
+  .emoji-close {
+    padding: 3px 9px; font-size: 1rem; line-height: 1.2; border-radius: 6px;
+  }
+  .emoji-tabs { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; }
+  .emoji-tab {
+    padding: 4px 9px; font-size: 0.78rem; font-weight: 600; border-radius: 999px;
+    border: 1px solid #b5bec7; background: #eef1f4; color: var(--ink);
+  }
+  .emoji-tab.active, .emoji-tab.active:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .emoji-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(36px, 1fr)); gap: 4px;
+    max-height: 172px; overflow-y: auto; padding: 2px;
+  }
+  .emoji-cell {
+    height: 36px; padding: 0; border: 1px solid transparent; border-radius: 6px;
+    background: transparent; font-size: 1.25rem; line-height: 1;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", "Segoe UI Symbol", "Noto Sans Symbols 2", sans-serif;
+  }
+  .emoji-cell:hover { background: #e1e6ec; border-color: #b5bec7; }
+  .emoji-empty { grid-column: 1 / -1; margin: 10px 0; text-align: center; font-size: 0.84rem; color: var(--muted); }
+  .emoji-note { margin: 8px 0 0; font-size: 0.78rem; color: var(--muted); }
+  .emoji-note:empty { display: none; }
+
+  canvas { display: block; width: 100%; max-width: 370px; aspect-ratio: 1; margin: 0 auto; }
+  .view { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px 18px; margin-top: 12px; }
+  .view label { display: flex; align-items: center; gap: 7px; cursor: pointer; }
+  .spec { margin: 14px 0 0; font-size: 0.82rem; color: var(--muted); text-align: center; }
+
+  @media (max-width: 780px) {
+    .columns { grid-template-columns: 1fr; }
+    main { padding: 18px 14px 32px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <div class="topbar">
+    <div class="title-block">
+      <a class="back-link" href="../" data-hosted-only>&larr; All Mini-Apps</a>
+      <h1>Status Wheel v2 — Paper Disc Label Maker</h1>
+      <p class="intro">Set each label's text (or pick emojis), font size (pt), text color, and background color, then download the true-to-size PDF (prints 1 disc per page).</p>
+    </div>
+    <div class="topbar-actions" data-hosted-only>
+      <button id="download-html" class="offline-btn" type="button" title="Download this standalone HTML file to run locally on your computer without internet">Download Offline App (.html)</button>
+    </div>
+  </div>
+
+  <div class="columns">
+    <section>
+      <h2>6 Status Labels</h2>
+      <div class="hdr">
+        <span>#</span>
+        <span>Text &amp; Emoji</span>
+        <span>Size (pt)</span>
+        <span>Text</span>
+        <span>BG</span>
+      </div>
+      <div id="rows"></div>
+
+      <div id="emoji-panel" class="emoji-panel" hidden aria-label="Emoji picker">
+        <div class="emoji-head">
+          <span id="emoji-target" class="emoji-target">Label 1</span>
+          <input type="search" id="emoji-search" placeholder="Search emojis (e.g. coffee, call, lab)..." aria-label="Search emojis" autocomplete="off">
+          <button type="button" id="emoji-close" class="emoji-close" aria-label="Close emoji picker" title="Close">&times;</button>
+        </div>
+        <div id="emoji-tabs" class="emoji-tabs" role="tablist" aria-label="Emoji categories"></div>
+        <div id="emoji-grid" class="emoji-grid"></div>
+        <p id="emoji-note" class="emoji-note"></p>
+      </div>
+
+      <div class="controls">
+        <label for="paper">Paper:</label>
+        <select id="paper">
+          <option value="A4">A4</option>
+          <option value="Letter">US Letter</option>
+        </select>
+        <button class="primary" id="download" type="button">Download PDF</button>
+        <button id="browse-emoji" type="button">Emojis</button>
+        <button id="reset" type="button">Reset</button>
+      </div>
+      <p id="status" role="status"></p>
+    </section>
+
+    <section>
+      <h2>Live Preview</h2>
+      <canvas id="preview" width="900" height="900" role="img" aria-label="Preview of the label disc"></canvas>
+      <div class="view">
+        <label><input type="checkbox" id="cover" checked> Show cover</label>
+        <button id="turn" type="button">Turn to next label</button>
+      </div>
+      <p class="spec">Disc Ø109.5 mm · Hex 16.5 mm · 52° window (R 10–54 mm)<br>Print PDF at <strong>100% / Actual size</strong> and verify the 50 mm line.</p>
+    </section>
+  </div>
+</main>
+
+<script>
+"use strict";
+
+// Default 6 labels: [text, fontSizePt, textColor, bgColor]
+const DEFAULTS = [
+  ["Available",  25, "#ffffff", "#2e7d32"],
+  ["In Class",   29, "#ffffff", "#c62828"],
+  ["Meeting",    28, "#ffffff", "#e65100"],
+  ["In the Lab", 27, "#ffffff", "#1565c0"],
+  ["Tea Break",  28, "#ffffff", "#6d4c41"],
+  ["Back Soon",  29, "#ffffff", "#6a1b9a"],
+];
+
+// Exact Option B+ physical dimensions (mm)
+const DISC_R = 109.5 / 2;              // fits Ø110.0 mm Dial recess
+const HEX_FLATS = 16.5;                // fits 16.0 mm Dial center hex (flat top & bottom)
+const COVER_R = 116.0 / 2;             // Ø116.0 mm Dial Cover
+const WINDOW_IN = 10.0;                // Ø20.0 mm inner arc
+const WINDOW_OUT = 54.0;               // Ø108.0 mm outer arc
+const WINDOW_HALF = 26.0 * Math.PI / 180; // 52° sector
+const MARGIN = 1.5;                    // visual padding inside cover window
+const PT_TO_MM = 25.4 / 72;
+const REF_PX = 200;                    // high-res reference font size for crisp 600-DPI text & color emoji
+const TEXT_FONT = 'Arial, Helvetica, "Nirmala UI", "Noto Sans Bengali", "Bangla Sangam MN", sans-serif';
+const EMOJI_FONT = '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", "Twemoji Mozilla", "Android Emoji", "EmojiOne Color"';
+const SYMBOL_FONT = '"Segoe UI Symbol", "Noto Sans Symbols 2", "Noto Sans Symbols", "Apple Symbols", "Symbola"';
+const FULL_EMOJI_FONT = `${EMOJI_FONT}, ${SYMBOL_FONT}, ${TEXT_FONT}`;
+const FULL_TEXT_FONT = `${TEXT_FONT}, ${EMOJI_FONT}, ${SYMBOL_FONT}`;
+const PAPER = { A4: [210, 297], Letter: [215.9, 279.4] };
+const STORE = "status-wheel-v2-bplus-labels";
+
+// Curated status-sign & everyday emojis: [emoji, searchKeywords, optionalOlderOsFallback]
+const EMOJI_CATALOG = {
+  Status: [
+    ["🟢", "green circle available open free online"],
+    ["🔴", "red circle busy occupied dnd do not disturb"],
+    ["🟡", "yellow circle away brb soon caution"],
+    ["🟠", "orange circle busy meeting warning"],
+    ["🔵", "blue circle info focus work"],
+    ["🟣", "purple circle status"],
+    ["⚪", "white circle offline empty"],
+    ["✅", "check mark yes ok available done"],
+    ["❌", "cross mark no unavailable closed"],
+    ["⛔", "no entry stop do not disturb dnd"],
+    ["🚫", "prohibited banned no entry busy"],
+    ["⚠️", "warning caution alert busy"],
+    ["🔒", "locked private closed secure"],
+    ["🔓", "unlocked open welcome enter"],
+    ["🚪", "door knock enter come in out"],
+    ["🔔", "bell ring knock notification"],
+    ["🔕", "muted silent quiet no bell dnd"],
+    ["🔇", "mute quiet silent"],
+    ["🔊", "loud audio speaker sound"],
+    ["💤", "zzz sleep nap resting tired"],
+    ["⏳", "hourglass waiting soon timer"],
+    ["⏱️", "stopwatch timer quick brb"],
+    ["🕒", "clock time schedule later"],
+    ["📍", "pin location here away"],
+    ["📌", "pushpin note pinned"],
+    ["✨", "sparkles clean fresh magic"],
+    ["🔥", "fire busy urgent hot focus"],
+    ["🆘", "sos help urgent emergency"],
+  ],
+  Work: [
+    ["💻", "laptop computer coding work remote"],
+    ["🖥️", "desktop monitor computer work"],
+    ["⌨️", "keyboard typing coding writing"],
+    ["📞", "phone call on a call meeting"],
+    ["☎️", "telephone call office"],
+    ["📱", "mobile phone call text"],
+    ["🎧", "headphones focus music call deep work"],
+    ["🎤", "microphone recording podcast presenting"],
+    ["📹", "video camera zoom call meeting streaming"],
+    ["🤝", "handshake meeting client 1on1"],
+    ["👥", "people team group meeting"],
+    ["🗣️", "speaking talking call lecture"],
+    ["📢", "loudspeaker announcement presenting"],
+    ["📝", "memo notes writing exam study"],
+    ["✏️", "pencil drawing writing sketching"],
+    ["📚", "books studying reading library class"],
+    ["📖", "open book reading study"],
+    ["🎓", "graduation cap class lecture student"],
+    ["🏫", "school class campus teaching"],
+    ["🧑‍💻", "technologist coding developer programming", "💻"],
+    ["🧑‍🏫", "teacher professor lecture class", "🎓"],
+    ["🔬", "microscope lab science research"],
+    ["🧪", "test tube lab chemistry experiment", "🔬"],
+    ["🧬", "dna biology lab research", "🔬"],
+    ["⚗️", "alembic chemistry lab"],
+    ["🔧", "wrench fixing maintenance workshop"],
+    ["⚙️", "gear settings engineering mechanical"],
+    ["🛠️", "tools workshop building making 3d printing"],
+    ["📊", "chart analytics presentation report"],
+    ["💡", "lightbulb idea brainstorming thinking"],
+    ["🧠", "brain deep work thinking focus", "💡"],
+    ["🎯", "target goal focused deadline"],
+  ],
+  Break: [
+    ["☕", "coffee tea break cafe"],
+    ["🍵", "tea matcha green tea break"],
+    ["🧋", "boba bubble tea drink break", "🥤"],
+    ["🥤", "cup drink soda break", "☕"],
+    ["💧", "water hydrate drink"],
+    ["🍽️", "plate fork knife lunch dinner meal"],
+    ["🍕", "pizza lunch food snack"],
+    ["🍔", "burger lunch food"],
+    ["🍜", "noodles ramen lunch soup"],
+    ["🍱", "bento lunch box meal"],
+    ["🥪", "sandwich lunch snack", "🍔"],
+    ["🥗", "salad lunch healthy", "🍽️"],
+    ["🍰", "cake dessert treat snack"],
+    ["🍩", "donut coffee break snack"],
+    ["🍪", "cookie snack break"],
+    ["🍎", "apple snack healthy break"],
+    ["🏃", "running errand exercise gym away"],
+    ["🚶", "walking out stroll break"],
+    ["🚗", "car driving commute out"],
+    ["🚌", "bus commute transit"],
+    ["✈️", "airplane travel vacation flight ooo"],
+    ["🏖️", "beach vacation holiday pto"],
+    ["🏠", "home wfh remote working from home"],
+    ["🛏️", "bed sleeping napping rest"],
+    ["🛋️", "couch relax chill break"],
+    ["🛁", "bath shower freshen up"],
+    ["🚻", "restroom bathroom brb"],
+    ["🛒", "shopping cart groceries errand"],
+  ],
+  Mood: [
+    ["😊", "smile happy welcome friendly"],
+    ["😄", "grin happy cheerful"],
+    ["🙂", "slight smile ok calm"],
+    ["😎", "cool sunglasses chill"],
+    ["🤓", "nerd study coding geek"],
+    ["🤔", "thinking busy pondering"],
+    ["😴", "sleeping nap tired do not disturb"],
+    ["🥱", "yawn tired sleepy", "😴"],
+    ["🤒", "sick ill unwell out sick"],
+    ["🤫", "shush quiet silent focus", "🤐"],
+    ["🤯", "mind blown overwhelmed busy", "😵"],
+    ["😅", "sweat smile busy crunch"],
+    ["👋", "wave hello welcome come in"],
+    ["🙏", "please thanks praying"],
+    ["👍", "thumbs up ok yes available"],
+    ["👎", "thumbs down no busy"],
+    ["👌", "ok hand good fine"],
+    ["✌️", "peace victory chill"],
+    ["🙌", "celebrate hooray done"],
+    ["👏", "clap applause"],
+    ["💪", "muscle strong working out"],
+    ["🫶", "heart hands love friendly", "❤️"],
+    ["❤️", "red heart love"],
+    ["💚", "green heart"],
+    ["💛", "yellow heart"],
+    ["💙", "blue heart"],
+    ["💜", "purple heart"],
+    ["🤍", "white heart", "❤️"],
+  ],
+  Fun: [
+    ["🎵", "music note listening"],
+    ["🎶", "music notes jam"],
+    ["🎸", "guitar music practice"],
+    ["🎮", "gaming video game controller"],
+    ["🎲", "dice board game fun"],
+    ["🎬", "movie film cinema watching"],
+    ["📺", "tv show watching"],
+    ["📷", "camera photo shooting"],
+    ["🎨", "art painting creative drawing"],
+    ["⚽", "soccer football sport"],
+    ["🏋️", "gym lifting workout"],
+    ["🧘", "yoga meditate zen calm", "🌿"],
+    ["☀️", "sun sunny bright day"],
+    ["🌙", "moon night sleep late"],
+    ["⭐", "star favorite"],
+    ["⚡", "lightning fast energy busy"],
+    ["🌈", "rainbow happy colorful"],
+    ["🌧️", "rain weather cozy"],
+    ["❄️", "snowflake cold winter"],
+    ["🌱", "sprout plant grow"],
+    ["🌿", "herb leaf nature calm"],
+    ["🌸", "flower blossom spring"],
+    ["🌻", "sunflower bright"],
+    ["🐱", "cat pet kitty"],
+    ["🐶", "dog pet puppy walk"],
+    ["🦉", "owl night study"],
+    ["🎉", "party celebrate event"],
+    ["🎁", "gift present"],
+    ["🏆", "trophy win goal"],
+  ],
+};
+
+let EMOJI_RE = null;
+try {
+  EMOJI_RE = new RegExp(
+    "\\p{Regional_Indicator}{2}|" +
+    "[#*0-9]\\uFE0F?\\u20E3|" +
+    "(?:\\p{Emoji_Presentation}|\\p{Extended_Pictographic}\\uFE0F)(?!\\uFE0E)\\p{Emoji_Modifier}?" +
+    "(?:\\u200D(?:\\p{Extended_Pictographic}|\\p{Emoji_Presentation})(?:\\uFE0F|\\p{Emoji_Modifier})?)*",
+    "gu"
+  );
+} catch (e) { /* older JS engine without Unicode property escapes */ }
+
+const $ = id => document.getElementById(id);
+const measurer = document.createElement("canvas").getContext("2d");
+measurer.font = `bold ${REF_PX}px ${FULL_TEXT_FONT}`;
+const CAP_CENTER = -(measurer.measureText("H").actualBoundingBoxAscent || REF_PX * 0.72) / 2;
+
+let labels = load();
+let turn = 0;
+let activeRow = 0;
+let activeCat = "Status";
+const touchedInputs = new Set();
+const savedSelection = Array.from({ length: 6 }, () => [0, 0]);
+
+// Detect OS/browser color-emoji capability and filter/substitute unsupported glyphs automatically.
+const emojiSupport = (() => {
+  const c = document.createElement("canvas");
+  c.width = 48; c.height = 24;
+  const ctx = c.getContext("2d", { willReadFrequently: true });
+  const cache = new Map();
+
+  function probe(ch) {
+    ctx.clearRect(0, 0, 48, 24);
+    ctx.font = `16px ${FULL_EMOJI_FONT}`;
+    ctx.textBaseline = "top";
+    ctx.fillStyle = "#000000";
+    ctx.fillText(ch, 2, 3);
+    const d = ctx.getImageData(0, 0, 48, 24).data;
+    let nonZero = 0, colored = 0, hash = 2166136261;
+    for (let i = 0; i < d.length; i += 4) {
+      const r = d[i], g = d[i + 1], b = d[i + 2], a = d[i + 3];
+      if (a > 10) {
+        nonZero++;
+        if (Math.abs(r - g) > 20 || Math.abs(g - b) > 20 || Math.max(r, g, b) > 60) colored++;
+      }
+      hash ^= a > 10 ? (r ^ (g << 2) ^ (b << 4) ^ a) : 0;
+      hash = Math.imul(hash, 16777619);
+    }
+    return { nonZero, colored, hash, width: ctx.measureText(ch).width };
+  }
+
+  let canInspect = false, hasColor = true, baseWidth = 16, tofuA = null, tofuB = null;
+  try {
+    const base = probe("😀");
+    if (base.nonZero >= 10) {
+      canInspect = true;
+      hasColor = base.colored >= 8;
+      baseWidth = base.width || 16;
+      tofuA = probe("\uFFFF");
+      tofuB = probe("\u{1FAFF}");
+    }
+  } catch (e) { /* canvas readback blocked; keep full catalog */ }
+
+  function isSupported(ch) {
+    if (!canInspect) return true;
+    if (cache.has(ch)) return cache.get(ch);
+    const p = probe(ch);
+    const isTofu = (tofuA.nonZero > 0 && p.hash === tofuA.hash) ||
+                   (tofuB.nonZero > 0 && p.hash === tofuB.hash);
+    const splitZwj = ch.includes("\u200D") && p.width > baseWidth * 1.45;
+    const ok = p.nonZero >= 4 && !isTofu && !splitZwj;
+    cache.set(ch, ok);
+    return ok;
+  }
+
+  // Resolve each category once, substituting older-OS fallbacks and removing duplicates/unsupported glyphs.
+  const catalog = {};
+  for (const [cat, items] of Object.entries(EMOJI_CATALOG)) {
+    const seen = new Set();
+    const list = [];
+    for (const [emoji, keywords, fallback] of items) {
+      let chosen = emoji;
+      if (!isSupported(chosen)) {
+        chosen = fallback && isSupported(fallback) ? fallback : null;
+      }
+      if (chosen && !seen.has(chosen)) {
+        seen.add(chosen);
+        list.push([chosen, keywords]);
+      }
+    }
+    catalog[cat] = list;
+  }
+  return { canInspect, hasColor, catalog };
+})();
+
+// Split a line into regular text runs and emoji runs so emoji fonts take priority over Arial/Helvetica.
+function segmentLine(str) {
+  if (!EMOJI_RE) return [{ text: str, isEmoji: false }];
+  EMOJI_RE.lastIndex = 0;
+  const runs = [];
+  let last = 0, match;
+  while ((match = EMOJI_RE.exec(str)) !== null) {
+    if (match.index > last) runs.push({ text: str.slice(last, match.index), isEmoji: false });
+    runs.push({ text: match[0], isEmoji: true });
+    last = match.index + match[0].length;
+  }
+  if (last < str.length) runs.push({ text: str.slice(last), isEmoji: false });
+  return runs.length ? runs : [{ text: str, isEmoji: false }];
+}
+
+function measureLine(line) {
+  const raw = segmentLine(line);
+  const hasText = raw.some(r => !r.isEmoji && r.text.trim().length > 0);
+  let totalWidth = 0, up = 0, down = 0;
+  const runs = raw.map(r => {
+    const font = r.isEmoji ? `${REF_PX}px ${FULL_EMOJI_FONT}` : `bold ${REF_PX}px ${FULL_TEXT_FONT}`;
+    measurer.font = font;
+    const m = measurer.measureText(r.text);
+    const ascent = m.actualBoundingBoxAscent || REF_PX * 0.72;
+    const descent = m.actualBoundingBoxDescent || REF_PX * 0.14;
+    let dy = 0;
+    if (r.isEmoji && hasText && m.actualBoundingBoxAscent > 0) {
+      const emojiCenter = (descent - ascent) / 2;
+      dy = Math.max(-REF_PX * 0.25, Math.min(REF_PX * 0.25, CAP_CENTER - emojiCenter));
+    }
+    totalWidth += m.width;
+    up = Math.max(up, ascent - dy);
+    down = Math.max(down, descent + dy);
+    return { text: r.text, font, width: m.width, dy };
+  });
+  return { runs, width: totalWidth, up, down };
+}
+
+function load() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORE));
+    if (Array.isArray(saved) && saved.length === 6 &&
+        saved.every(l => Array.isArray(l) && typeof l[0] === "string" &&
+                         typeof l[1] === "number" && /^#[0-9a-f]{6}$/i.test(l[2]) &&
+                         /^#[0-9a-f]{6}$/i.test(l[3]))) {
+      return saved;
+    }
+  } catch (e) { /* ignore storage errors */ }
+  return DEFAULTS.map(l => [...l]);
+}
+
+function save() {
+  try { localStorage.setItem(STORE, JSON.stringify(labels)); } catch (e) {}
+}
+
+// Measures text at user's chosen font size (pt) and picks the cleanest 1- or 2-line layout in the 9 o'clock wedge.
+function layoutText(text, pt) {
+  const words = text.trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return { lines: [], overflow: false };
+
+  const size = Math.max(6, Math.min(60, Number(pt) || 24)) * PT_TO_MM;
+  const options = [[words.join(" ")]];
+  for (let i = 1; i < words.length; i++) {
+    options.push([words.slice(0, i).join(" "), words.slice(i).join(" ")]);
+  }
+
+  let best = null;
+  for (const lines of options) {
+    const measured = lines.map(l => measureLine(l));
+    const width = Math.max(...measured.map(x => x.width)) / REF_PX * size;
+    const up = measured.map(x => x.up / REF_PX * size);
+    const down = measured.map(x => x.down / REF_PX * size);
+    const step = lines.length > 1 ? down[0] + up[1] + 0.25 * size : 0;
+    const height = up[0] + step + down[lines.length - 1];
+    const half = height / 2;
+
+    const inner = Math.max(WINDOW_IN, half / Math.tan(WINDOW_HALF)) + MARGIN;
+    const outerSq = (WINDOW_OUT - MARGIN) ** 2 - half * half;
+    const outer = outerSq > 0 ? Math.sqrt(outerSq) : 0;
+    const slack = outer - inner - width; // >= 0 means fits cleanly inside window
+
+    const cand = {
+      lines, measured, size, step,
+      x: -(inner + outer) / 2,
+      y: -half + up[0],
+      slack,
+      overflow: slack < 0 || outer <= inner,
+    };
+    if (!best || cand.slack > best.slack) best = cand;
+  }
+  return best;
+}
+
+function hexagon(flats) {
+  const r = flats / Math.sqrt(3);
+  return [0, 1, 2, 3, 4, 5].map(k => [r * Math.cos(k * Math.PI / 3), r * Math.sin(k * Math.PI / 3)]);
+}
+
+function drawDisc(c) {
+  labels.forEach(([text, pt, fg, bg], k) => {
+    c.save();
+    c.rotate(-k * Math.PI / 3); // draw each wedge at 9 o'clock, then rotate into slot k
+    c.fillStyle = c.strokeStyle = bg;
+    c.lineWidth = 0.08;
+    c.beginPath();
+    c.moveTo(0, 0);
+    c.arc(0, 0, DISC_R, Math.PI * 5 / 6, Math.PI * 7 / 6);
+    c.closePath();
+    c.fill();
+    c.stroke();
+
+    const f = layoutText(text, pt);
+    if (f.lines.length) {
+      c.fillStyle = fg;
+      c.textAlign = "left";
+      c.textBaseline = "alphabetic";
+      c.translate(f.x, f.y);
+      c.scale(f.size / REF_PX, f.size / REF_PX);
+      f.measured.forEach((lineInfo, i) => {
+        const baseY = i * f.step * REF_PX / f.size;
+        let cursorX = -lineInfo.width / 2;
+        for (const run of lineInfo.runs) {
+          c.font = run.font;
+          c.fillText(run.text, cursorX, baseY + run.dy);
+          cursorX += run.width;
+        }
+      });
+    }
+    c.restore();
+  });
+}
+
+function drawPreview() {
+  const canvas = $("preview"), c = canvas.getContext("2d");
+  const scale = canvas.width / 2 / (COVER_R + 2);
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.clearRect(0, 0, canvas.width, canvas.height);
+  c.setTransform(scale, 0, 0, scale, canvas.width / 2, canvas.height / 2);
+
+  c.save();
+  c.rotate(turn * Math.PI / 3);
+  drawDisc(c);
+  c.fillStyle = "#eef1f4";
+  c.beginPath();
+  hexagon(HEX_FLATS).forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
+  c.closePath();
+  c.fill();
+  c.restore();
+
+  if ($("cover").checked) {
+    c.fillStyle = "#1e2226";
+    c.beginPath();
+    c.arc(0, 0, COVER_R, 0, Math.PI * 2);
+    c.moveTo(WINDOW_OUT * Math.cos(Math.PI - WINDOW_HALF), WINDOW_OUT * Math.sin(Math.PI - WINDOW_HALF));
+    c.arc(0, 0, WINDOW_OUT, Math.PI - WINDOW_HALF, Math.PI + WINDOW_HALF);
+    c.arc(0, 0, WINDOW_IN, Math.PI + WINDOW_HALF, Math.PI - WINDOW_HALF, true);
+    c.closePath();
+    c.fill("evenodd");
+  }
+}
+
+function refresh() {
+  labels.forEach(([text, pt], k) => {
+    const f = layoutText(text, pt);
+    $(`size${k}`).classList.toggle("over", f.overflow);
+    $(`warn${k}`).textContent = f.overflow ? "Slightly wider than the 52° window — try a smaller font size." : "";
+  });
+  $("status").textContent = "";
+  drawPreview();
+}
+
+function updateEmojiTargetUI() {
+  const open = !$("emoji-panel").hidden;
+  $("emoji-target").textContent = `Insert into Label ${activeRow + 1}`;
+  for (let k = 0; k < 6; k++) {
+    const wrap = $(`wrap${k}`), btn = $(`emojiBtn${k}`);
+    if (wrap) wrap.classList.toggle("active-target", open && k === activeRow);
+    if (btn) btn.setAttribute("aria-expanded", String(open && k === activeRow));
+  }
+}
+
+function renderEmojiGrid() {
+  const q = $("emoji-search").value.trim().toLowerCase();
+  const terms = q ? q.split(/\s+/).filter(Boolean) : [];
+  let items;
+  if (terms.length) {
+    const seen = new Set();
+    items = [];
+    for (const list of Object.values(emojiSupport.catalog)) {
+      for (const entry of list) {
+        if (!seen.has(entry[0]) && terms.every(t => entry[1].includes(t) || entry[0].includes(t))) {
+          seen.add(entry[0]);
+          items.push(entry);
+        }
+      }
+    }
+  } else {
+    items = emojiSupport.catalog[activeCat] || [];
+  }
+
+  const grid = $("emoji-grid");
+  if (!items.length) {
+    grid.innerHTML = '<p class="emoji-empty">No matching emojis found.</p>';
+    return;
+  }
+  grid.replaceChildren(...items.map(([emoji, keywords]) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "emoji-cell";
+    btn.textContent = emoji;
+    btn.title = keywords.split(" ").slice(0, 3).join(" ");
+    btn.setAttribute("aria-label", `Insert ${keywords.split(" ")[0]} emoji`);
+    btn.addEventListener("click", () => insertEmoji(emoji));
+    return btn;
+  }));
+}
+
+function renderEmojiTabs() {
+  const cats = Object.keys(emojiSupport.catalog);
+  $("emoji-tabs").replaceChildren(...cats.map(cat => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "emoji-tab" + (cat === activeCat ? " active" : "");
+    btn.setAttribute("role", "tab");
+    btn.setAttribute("aria-selected", String(cat === activeCat));
+    btn.textContent = cat;
+    btn.addEventListener("click", () => {
+      activeCat = cat;
+      $("emoji-search").value = "";
+      renderEmojiTabs();
+      renderEmojiGrid();
+    });
+    return btn;
+  }));
+}
+
+function openEmojiPanel(rowIndex) {
+  activeRow = rowIndex;
+  turn = rowIndex;
+  $("emoji-panel").hidden = false;
+  updateEmojiTargetUI();
+  drawPreview();
+  if (window.matchMedia("(max-width: 780px)").matches) {
+    $("emoji-panel").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+}
+
+function closeEmojiPanel() {
+  $("emoji-panel").hidden = true;
+  updateEmojiTargetUI();
+}
+
+function insertEmoji(emoji) {
+  const k = activeRow;
+  const input = $(`text${k}`);
+  const val = input.value;
+  let [start, end] = touchedInputs.has(k) ? savedSelection[k] : [0, 0];
+  start = Math.max(0, Math.min(val.length, start));
+  end = Math.max(start, Math.min(val.length, end));
+
+  const before = val.slice(0, start);
+  const after = val.slice(end);
+  const prevRuns = before ? segmentLine(before) : [];
+  const nextRuns = after ? segmentLine(after) : [];
+  const lastRun = prevRuns[prevRuns.length - 1];
+  const firstRun = nextRuns[0];
+  const padLeft = lastRun && !lastRun.isEmoji && !/\s$/.test(lastRun.text) ? " " : "";
+  const padRight = firstRun && !firstRun.isEmoji && !/^\s/.test(firstRun.text) ? " " : "";
+  const inserted = padLeft + emoji + padRight;
+
+  input.value = before + inserted + after;
+  const caret = before.length + inserted.length;
+  savedSelection[k] = [caret, caret];
+  touchedInputs.add(k);
+  labels[k][0] = input.value;
+  turn = k;
+  save();
+  refresh();
+  input.focus({ preventScroll: true });
+  input.setSelectionRange(caret, caret);
+}
+
+function buildRows() {
+  $("rows").replaceChildren(...labels.map(([text, pt, fg, bg], k) => {
+    const row = document.createElement("div");
+    row.className = "row";
+    row.innerHTML = `<span class="num">${k + 1}</span>
+      <div class="text-wrap" id="wrap${k}">
+        <input type="text" id="text${k}" maxlength="80" aria-label="Label ${k + 1} text" autocomplete="off">
+        <button type="button" class="emoji-trigger" id="emojiBtn${k}" aria-label="Pick emoji for label ${k + 1}" aria-expanded="false" title="Browse emojis">😊</button>
+      </div>
+      <input type="number" id="size${k}" min="8" max="50" step="1" aria-label="Label ${k + 1} font size">
+      <input type="color" id="fg${k}" aria-label="Label ${k + 1} text color">
+      <input type="color" id="bg${k}" aria-label="Label ${k + 1} background color">
+      <span class="warn" id="warn${k}"></span>`;
+    const t = row.querySelector(`#text${k}`);
+    const eBtn = row.querySelector(`#emojiBtn${k}`);
+    const s = row.querySelector(`#size${k}`);
+    const f = row.querySelector(`#fg${k}`);
+    const b = row.querySelector(`#bg${k}`);
+    t.value = text; s.value = pt; f.value = fg; b.value = bg;
+
+    const recordSel = () => {
+      touchedInputs.add(k);
+      savedSelection[k] = [t.selectionStart ?? t.value.length, t.selectionEnd ?? t.value.length];
+    };
+    const focusThis = () => {
+      turn = k;
+      activeRow = k;
+      updateEmojiTargetUI();
+      drawPreview();
+    };
+    t.addEventListener("input", () => { recordSel(); labels[k][0] = t.value; turn = k; save(); refresh(); });
+    ["click", "keyup", "select"].forEach(ev => t.addEventListener(ev, recordSel));
+    eBtn.addEventListener("click", () => {
+      if (!$("emoji-panel").hidden && activeRow === k) {
+        closeEmojiPanel();
+      } else {
+        openEmojiPanel(k);
+      }
+    });
+    s.addEventListener("input", () => { labels[k][1] = Number(s.value) || 24; turn = k; save(); refresh(); });
+    f.addEventListener("input", () => { labels[k][2] = f.value; turn = k; save(); refresh(); });
+    b.addEventListener("input", () => { labels[k][3] = b.value; turn = k; save(); refresh(); });
+    [t, s, f, b].forEach(el => el.addEventListener("focus", focusThis));
+    return row;
+  }));
+  updateEmojiTargetUI();
+}
+
+// Self-contained true-to-size 600-dpi PDF generator (1 disc per page on A4 & US Letter + 50 mm check ruler)
+function makePdf(paper) {
+  const [W, H] = PAPER[paper], MM = 72 / 25.4, n = v => (v * MM).toFixed(3);
+  const d = 2 * DISC_R;
+  const TOP = 55, RULER = 22, RULER_TEXT = 8;
+  const centers = [TOP + DISC_R];
+  const rulerY = H - (TOP + d + RULER);
+  const rulerTextY = rulerY - RULER_TEXT;
+
+  const px = Math.round(d / 25.4 * 600);
+  const disc = document.createElement("canvas");
+  disc.width = disc.height = px;
+  const ctx = disc.getContext("2d");
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, px, px);
+  ctx.setTransform(px / d, 0, 0, px / d, px / 2, px / 2);
+  drawDisc(ctx);
+  const jpeg = atob(disc.toDataURL("image/jpeg", 0.95).split(",")[1]);
+
+  const centered = (text, y, size) => {
+    measurer.font = `${size}px Helvetica, Arial, sans-serif`;
+    const x = W * MM / 2 - measurer.measureText(text).width / 2;
+    return `BT /F1 ${size} Tf ${x.toFixed(2)} ${n(y)} Td (${text.replace(/[\\()]/g, "\\$&")}) Tj ET\n`;
+  };
+
+  const drawOne = cy => {
+    const r = DISC_R, k = r * 0.5522847, x = W / 2;
+    const hex = hexagon(HEX_FLATS).map(([a, b], i) => `${n(x + a)} ${n(cy + b)} ${i ? "l" : "m"}`).join(" ");
+    return `q ${n(2 * r)} 0 0 ${n(2 * r)} ${n(x - r)} ${n(cy - r)} cm /Disc Do Q\n` +
+      `0 G 0.4 w ${n(x + r)} ${n(cy)} m ` +
+      `${n(x + r)} ${n(cy + k)} ${n(x + k)} ${n(cy + r)} ${n(x)} ${n(cy + r)} c ` +
+      `${n(x - k)} ${n(cy + r)} ${n(x - r)} ${n(cy + k)} ${n(x - r)} ${n(cy)} c ` +
+      `${n(x - r)} ${n(cy - k)} ${n(x - k)} ${n(cy - r)} ${n(x)} ${n(cy - r)} c ` +
+      `${n(x + k)} ${n(cy - r)} ${n(x + r)} ${n(cy - k)} ${n(x + r)} ${n(cy)} c s\n` +
+      `1 g ${hex} b 0 g\n`;
+  };
+
+  const a = W / 2 - 25, b = W / 2 + 25;
+  const content =
+    centered('Print at 100% ("Actual size"). Cut outer circle (109.5 mm) and center hexagon (16.5 mm).', H - 35, 9) +
+    centers.map(c => drawOne(H - c)).join("") +
+    `0.6 w ${n(a)} ${n(rulerY)} m ${n(b)} ${n(rulerY)} l ${n(a)} ${n(rulerY - 2)} m ${n(a)} ${n(rulerY + 2)} l ${n(b)} ${n(rulerY - 2)} m ${n(b)} ${n(rulerY + 2)} l S\n` +
+    centered("Check with a ruler: this line must be exactly 50 mm", rulerTextY, 9.5);
+
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R /ViewerPreferences << /PrintScaling /None >> >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n(W)} ${n(H)}] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> /XObject << /Disc 6 0 R >> >> >>`,
+    `<< /Length ${content.length} >>\nstream\n${content}\nendstream`,
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    `<< /Type /XObject /Subtype /Image /Width ${px} /Height ${px} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n${jpeg}\nendstream`,
+  ];
+
+  let pdf = "%PDF-1.6\n%\xE2\xE3\xCF\xD3\n";
+  const offsets = objects.map((o, i) => { const at = pdf.length; pdf += `${i + 1} 0 obj\n${o}\nendobj\n`; return at; });
+  const xref = pdf.length;
+  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n` +
+    offsets.map(o => `${String(o).padStart(10, "0")} 00000 n \n`).join("") +
+    `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return new Blob([Uint8Array.from(pdf, ch => ch.charCodeAt(0))], { type: "application/pdf" });
+}
+
+$("download").addEventListener("click", () => {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(makePdf($("paper").value));
+  link.download = "status-wheel-v2-labels.pdf";
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+  $("status").textContent = "PDF downloaded — print at 100% (Actual size).";
+});
+
+$("download-html").addEventListener("click", async () => {
+  const filename = "status-wheel-label-maker.html";
+  try {
+    const res = await fetch("./index.html", { cache: "no-cache" });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const html = await res.text();
+    const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = filename;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+    $("status").textContent = `Offline HTML saved as ${filename} — double-click it anytime to use without internet.`;
+  } catch (e) {
+    const link = document.createElement("a");
+    link.href = "./index.html";
+    link.download = filename;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    $("status").textContent = `Downloading ${filename} for offline use.`;
+  }
+});
+
+$("reset").addEventListener("click", () => {
+  labels = DEFAULTS.map(l => [...l]);
+  turn = 0;
+  activeRow = 0;
+  touchedInputs.clear();
+  savedSelection.forEach(s => { s[0] = 0; s[1] = 0; });
+  save();
+  buildRows();
+  refresh();
+});
+
+$("browse-emoji").addEventListener("click", () => {
+  if ($("emoji-panel").hidden) openEmojiPanel(activeRow);
+  else closeEmojiPanel();
+});
+$("emoji-close").addEventListener("click", closeEmojiPanel);
+$("emoji-search").addEventListener("input", renderEmojiGrid);
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && !$("emoji-panel").hidden) {
+    closeEmojiPanel();
+    const input = $(`text${activeRow}`);
+    if (input) input.focus();
+  }
+});
+
+if (emojiSupport.canInspect && !emojiSupport.hasColor) {
+  $("emoji-note").textContent = "Monochrome emoji fallback active on this device — emojis will print in your chosen label text color.";
+}
+
+$("cover").addEventListener("change", drawPreview);
+$("turn").addEventListener("click", () => { turn = (turn + 1) % 6; drawPreview(); });
+
+renderEmojiTabs();
+renderEmojiGrid();
+buildRows();
+refresh();
+</script>
+</body>
+</html>

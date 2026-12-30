@@ -1,0 +1,24 @@
+# Dev container & editor configs
+.devcontainer/
+.vscode/
+.idea/
+
+# OS metadata
+.DS_Store
+._*
+Thumbs.db
+desktop.ini
+
+# Editor backups & temporary files
+*.swp
+*.swo
+*~
+*.tmp
+*.bak
+*.log
+
+# Local environment & caches
+.env
+.env.*
+.cache/
+node_modules/

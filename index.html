@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mini-Apps</title>
+<style>
+  :root {
+    --ink: #1d2126;
+    --muted: #525b65;
+    --line: #3e4752;
+    --bg: #2b3138;
+    --panel: #eef1f4;
+    --card: #f8f9fa;
+    --accent: #14532d;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 15px/1.5 system-ui, "Segoe UI", sans-serif;
+  }
+  main {
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 40px 18px 56px;
+  }
+  h1 {
+    font-size: 1.6rem;
+    line-height: 1.2;
+    margin: 0 0 6px;
+    color: #f0f3f6;
+  }
+  .intro {
+    margin: 0 0 24px;
+    color: #b8c2cc;
+  }
+  .tool-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 12px;
+  }
+  .tool-link {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 16px 18px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    color: inherit;
+    text-decoration: none;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+    transition: background-color 0.12s ease, border-color 0.12s ease, transform 0.12s ease;
+  }
+  .tool-link:hover,
+  .tool-link:focus-visible {
+    background: var(--card);
+    border-color: var(--accent);
+    transform: translateY(-1px);
+    outline: none;
+  }
+  .tool-title {
+    display: block;
+    font-size: 1.05rem;
+    font-weight: 600;
+    color: var(--ink);
+    margin: 0 0 3px;
+  }
+  .tool-summary {
+    display: block;
+    font-size: 0.9rem;
+    color: var(--muted);
+    margin: 0;
+  }
+  .tool-arrow {
+    flex: 0 0 auto;
+    font-size: 1.2rem;
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .empty {
+    margin: 0;
+    padding: 18px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    color: var(--muted);
+  }
+  @media (max-width: 600px) {
+    main { padding: 26px 14px 40px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Mini-Apps</h1>
+  <p class="intro">Small standalone browser utilities accompanying personal hardware, 3D-printing, and software projects.</p>
+
+  <ul id="tool-list" class="tool-list" aria-label="Hosted mini-apps">
+    <li>
+      <a class="tool-link" href="./status-wheel/">
+        <span>
+          <span class="tool-title">Status Wheel v2 — Label Maker</span>
+          <span class="tool-summary">Customize and export true-to-size A4 or US Letter paper disc labels (Ø109.5 mm) for the 6-status Geneva-drive Status Wheel.</span>
+        </span>
+        <span class="tool-arrow" aria-hidden="true">&rarr;</span>
+      </a>
+    </li>
+  </ul>
+
+  <noscript>
+    <p class="intro" style="margin-top: 16px; font-size: 0.85rem;">JavaScript is disabled — showing the static tool directory.</p>
+  </noscript>
+</main>
+
+<script>
+"use strict";
+
+(async () => {
+  const list = document.getElementById("tool-list");
+  try {
+    const res = await fetch("./tools.json", { cache: "no-cache" });
+    if (!res.ok) return;
+    const tools = await res.json();
+    if (!Array.isArray(tools) || !tools.length) return;
+
+    const items = tools
+      .filter(t => t && typeof t.slug === "string" && typeof t.title === "string")
+      .map(t => {
+        const li = document.createElement("li");
+        const a = document.createElement("a");
+        a.className = "tool-link";
+        a.href = `./${encodeURIComponent(t.slug)}/`;
+
+        const textWrap = document.createElement("span");
+        const title = document.createElement("span");
+        title.className = "tool-title";
+        title.textContent = t.title;
+
+        const summary = document.createElement("span");
+        summary.className = "tool-summary";
+        summary.textContent = typeof t.summary === "string" ? t.summary : "";
+
+        const arrow = document.createElement("span");
+        arrow.className = "tool-arrow";
+        arrow.setAttribute("aria-hidden", "true");
+        arrow.textContent = "\u2192";
+
+        textWrap.append(title, summary);
+        a.append(textWrap, arrow);
+        li.append(a);
+        return li;
+      });
+
+    if (items.length) list.replaceChildren(...items);
+  } catch (e) {
+    /* Keep the static HTML fallback list when opened via file:// or offline */
+  }
+})();
+</script>
+</body>
+</html>
